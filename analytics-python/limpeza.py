@@ -152,14 +152,12 @@ def tratar(bruto: pd.DataFrame) -> ResultadoTransformacao:
         df["linha"] = df.index + 2
     df = df[["linha"] + COLUNAS].astype(object)
 
-    # Limpeza de espacos.
-    # Preserva os valores originais para calcular as padronizacoes.
+    # Limpeza de espa?os.
     brutos = {c: df[c].copy() for c in COLUNAS}
     for c in COLUNAS:
         if c not in ("faturamento_anual", "data_contratacao"):
             df[c] = _aplicar(df[c], limpar_texto)
 
-    # Padronizacao dos valores textuais.
     df["segmento_original"] = df["segmento"]
     padrao = [padronizar_segmento(v) for v in df["segmento"]]
     df["segmento"] = pd.Series([p[0] for p in padrao], index=df.index, dtype=object)
@@ -171,11 +169,9 @@ def tratar(bruto: pd.DataFrame) -> ResultadoTransformacao:
     df["uf"] = _aplicar(df["uf"], lambda x: x.upper() if x and len(x) == 2 and x.isalpha() else None)
     df["servicos"] = _aplicar(df["servicos_contratados"], padronizar_servicos)
 
-    # Conversao de numeros e datas.
     df["faturamento_anual"] = _aplicar(df["faturamento_anual"], parse_numero)
     df["data_contratacao"] = _aplicar(df["data_contratacao"], parse_data)
 
-    # Validacao defensiva das linhas.
     motivos: list[list[str]] = [[] for _ in range(len(df))]
     for i, row in df.iterrows():
         for c in OBRIGATORIAS:
@@ -196,7 +192,6 @@ def tratar(bruto: pd.DataFrame) -> ResultadoTransformacao:
     rejeitadas = df.loc[recusada, ["linha", "codigo_cliente", "nome_cliente"]].copy()
     rejeitadas["motivo"] = [" | ".join(motivos[i]) for i in df.index[recusada]]
 
-    # Relatorio das alteracoes de padronizacao.
     def mudou(coluna: str, original: pd.Series) -> int:
         pares = zip(original, df[coluna])
         return sum(1 for a, b in pares if not _vazio(a) and str(a) != ("" if _vazio(b) else str(b)))

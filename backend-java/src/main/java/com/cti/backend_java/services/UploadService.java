@@ -31,8 +31,11 @@ public class UploadService {
         if (req == null || req.linhas() == null || req.linhas().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Não há linhas validadas para enviar.");
         }
-        if (req.linhas().size() > props.upload().maxLinhas()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A planilha passou do limite de " + props.upload().maxLinhas() + " linhas.");
+        int maxLinhas = props.upload() != null && props.upload().maxLinhas() > 0
+                ? props.upload().maxLinhas()
+                : 10000;
+        if (req.linhas().size() > maxLinhas) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "A planilha passou do limite de " + maxLinhas + " linhas.");
         }
         String nome = nomeSeguro(req.arquivoNome());
         int descartadas = req.descartadas() == null ? 0 : Math.max(0, req.descartadas());

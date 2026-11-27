@@ -8,7 +8,7 @@ try:  # tenta conectar
         versao = conexao.execute(text("SELECT version()")).scalar()  # pergunta a versão do PostgreSQL
         print("Conectou!", versao)  # deu certo: mostra a versão
         try:  # tenta contar os lotes
-            lotes = conexao.execute(text("SELECT COUNT(*) FROM upload_lote")).scalar()  # conta quantos lotes existem
+            lotes = conexao.execute(text("SELECT COUNT(*) FROM etl.upload_lote")).scalar()  # conta quantos lotes existem
             print("Lotes no banco:", lotes)  # mostra quantos lotes já foram enviados
         except Exception:  # a tabela ainda não existe
             print("As tabelas ainda não foram criadas. Rode o backend uma vez (mvn spring-boot:run) e teste de novo.")  # explica o que fazer

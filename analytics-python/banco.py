@@ -32,7 +32,7 @@ DDL_ETL = [
 
 def criar_engine() -> Engine:                                         # criar_engine: abre e retorna a "porta" de conexão com o banco PostgreSQL no Azure
     # As tabelas do ETL ficam no schema próprio "etl", para não colidir com as tabelas do Spring (cliente, consultor...)
-    engine = create_engine(database_url(), pool_pre_ping=True, connect_args={"options": "-csearch_path=etl"})
+    engine = create_engine(database_url(), pool_pre_ping=True)
     with engine.begin() as conn:
         for ddl in DDL_ETL:
             conn.execute(text(ddl))
@@ -50,7 +50,7 @@ def criar_lote(engine: Engine, arquivo_nome: str, recebidas: int,       # criar_
     """Cria a linha em upload_lote com status PROCESSANDO e devolve o id novo."""
     with engine.begin() as conn:                                      # Abre uma transação (salva tudo de vez ou cancela se der erro ao sair do bloco)
         return conn.execute(                                          # Executa o comando SQL de inserção e já pede o ID gerado para este lote
-            text("INSERT INTO upload_lote (arquivo_nome, enviado_em, status, total_linhas, "  # Colunas da tabela de lotes
+            text("INSERT INTO etl.upload_lote (arquivo_nome, enviado_em, status, total_linhas, "  # Colunas da tabela de lotes
                  "linhas_validas, linhas_invalidas, linhas_com_aviso, mensagem) "             # (continuação das colunas)
                  "VALUES (:a, :e, 'PROCESSANDO', :t, :v, :i, :c, 'ETL em andamento...') RETURNING id"),  # Define status inicial como PROCESSANDO
             {"a": arquivo_nome[:255], "e": agora_utc(), "t": recebidas,   # Passa os valores: nome do arquivo, hora UTC e total recebido
@@ -59,7 +59,7 @@ def criar_lote(engine: Engine, arquivo_nome: str, recebidas: int,       # criar_
 
 def marcar_erro(engine: Engine, lote_id: int, mensagem: str) -> None:         # marcar_erro: atualiza o status do lote para 'ERRO' se algo der errado
     with engine.begin() as conn:                                      # Abre uma transação no banco de dados
-        conn.execute(text("UPDATE upload_lote SET status = 'ERRO', mensagem = :m WHERE id = :id"),  # Altera o status para ERRO e salva o motivo
+        conn.execute(text("UPDATE etl.upload_lote SET status = 'ERRO', mensagem = :m WHERE id = :id"),  # Altera o status para ERRO e salva o motivo
                      {"id": lote_id, "m": mensagem[:480]})              # Limita a mensagem de erro a 480 caracteres para caber na coluna
 
 
@@ -69,8 +69,8 @@ def gravar_resultado(engine: Engine, lote_id: int, tratado: pd.DataFrame, payloa
     """Grava tudo em uma única transação: ou o lote inteiro é processado, ou nada muda."""
     with engine.begin() as conn:                                      # Uma transação só: ou grava tudo com sucesso ou desfaz tudo se houver falha
         # Passo 4.1: Limpeza prévia para evitar duplicidade em caso de reprocessamento do mesmo lote
-        conn.execute(text("DELETE FROM cliente WHERE lote_id = :l"), {"l": lote_id})       # Apaga clientes antigos do lote (contratos somem em cascata)
-        conn.execute(text("DELETE FROM estatistica_lote WHERE lote_id = :l"), {"l": lote_id})  # Apaga estatísticas antigas vinculadas a este lote
+        conn.execute(text("DELETE FROM etl.cliente WHERE lote_id = :l"), {"l": lote_id})       # Apaga clientes antigos do lote (contratos somem em cascata)
+        conn.execute(text("DELETE FROM etl.estatistica_lote WHERE lote_id = :l"), {"l": lote_id})  # Apaga estatísticas antigas vinculadas a este lote
 
         # Dicionários de cache para evitar consultas repetidas ao banco e ganhar desempenho
         consultores: dict[str, int] = {}                              # Cache: guarda o nome do consultor e o ID correspondente no banco
@@ -80,14 +80,14 @@ def gravar_resultado(engine: Engine, lote_id: int, tratado: pd.DataFrame, payloa
         # Função auxiliar interna para buscar ou cadastrar consultores, segmentos e serviços
         def id_de(tabela: str, nome: str, cache: dict[str, int]) -> int:            # id_de: encontra ou cria um item e devolve seu ID numérico
             if nome not in cache:                                     # Se o nome ainda não estiver guardado no cache...
-                conn.execute(text(f"INSERT INTO {tabela} (nome) VALUES (:n) ON CONFLICT (nome) DO NOTHING"), {"n": nome})  # Insere no banco (ignora se já existir)
-                cache[nome] = conn.execute(text(f"SELECT id FROM {tabela} WHERE nome = :n"), {"n": nome}).scalar_one()   # Busca o ID gerado e guarda no cache
+                conn.execute(text(f"INSERT INTO etl.{tabela} (nome) VALUES (:n) ON CONFLICT (nome) DO NOTHING"), {"n": nome})  # Insere no banco (ignora se já existir)
+                cache[nome] = conn.execute(text(f"SELECT id FROM etl.{tabela} WHERE nome = :n"), {"n": nome}).scalar_one()   # Busca o ID gerado e guarda no cache
             return cache[nome]                                        # Retorna o ID correto para ser usado na tabela principal
 
         # Passo 4.2: Inserção dos dados de cada cliente limpo
         for r in tratado.itertuples(index=False):                     # Percorre linha por linha da tabela de dados limpos (DataFrame)
             cliente_id = conn.execute(text("""
-                INSERT INTO cliente (lote_id, codigo_cti, nome, consultor_id, segmento_id, nivel, faturamento_anual, cidade, uf)
+                INSERT INTO etl.cliente (lote_id, codigo_cti, nome, consultor_id, segmento_id, nivel, faturamento_anual, cidade, uf)
                 VALUES (:lote, :codigo, :nome, :consultor, :segmento, :nivel, :fat, :cidade, :uf)
                 RETURNING id
             """), {
@@ -102,19 +102,19 @@ def gravar_resultado(engine: Engine, lote_id: int, tratado: pd.DataFrame, payloa
             # Passo 4.3: Inserção dos contratos associados ao cliente
             for nome_servico in r.servicos:                           # Para cada serviço que o cliente contratado possui...
                 conn.execute(text("""
-                    INSERT INTO contrato (cliente_id, servico_id, data_contratacao) VALUES (:c, :s, :d)
+                    INSERT INTO etl.contrato (cliente_id, servico_id, data_contratacao) VALUES (:c, :s, :d)
                 """), {"c": cliente_id, "s": id_de("servico", nome_servico[:120], servicos),  # Vincula o ID do cliente e o ID do serviço
                        "d": r.data_contratacao.date()})               # Salva apenas a data da contratação (sem horário)
 
         # Passo 4.4: Salvamento das estatísticas consolidadas em formato JSON
-        conn.execute(text("INSERT INTO estatistica_lote (lote_id, gerado_em, resultado) VALUES (:l, :g, :r)"),  # Grava o resumo analítico completo
+        conn.execute(text("INSERT INTO etl.estatistica_lote (lote_id, gerado_em, resultado) VALUES (:l, :g, :r)"),  # Grava o resumo analítico completo
                      {"l": lote_id, "g": agora_utc(), "r": json.dumps(payload, ensure_ascii=False)})  # Converte o dicionário de payload em texto JSON sem corromper acentos
 
         # Passo 4.5: Atualização final do status do lote para sucesso
         mensagem = f"ETL concluído: {len(tratado)} clientes tratados"  # Mensagem base de sucesso com a quantidade de clientes processados
         if rejeitadas_etl:                                            # Se houve alguma linha rejeitada durante a etapa de limpeza/ETL...
             mensagem += f", {rejeitadas_etl} linhas recusadas na limpeza"  # Adiciona a quantidade de linhas rejeitadas no texto
-        conn.execute(text("UPDATE upload_lote SET status = 'PROCESSADO', mensagem = :m WHERE id = :id"),  # Atualiza o status do lote para PROCESSADO
+        conn.execute(text("UPDATE etl.upload_lote SET status = 'PROCESSADO', mensagem = :m WHERE id = :id"),  # Atualiza o status do lote para PROCESSADO
                      {"id": lote_id, "m": mensagem + "."})            # Salva a mensagem final detalhada no banco
 
     # Passo 4.6: Registro final no terminal do servidor
