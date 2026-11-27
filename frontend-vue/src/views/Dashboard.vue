@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../services/api'
+import GraficoChart from '../components/GraficoChart.vue'
 import { useAuthStore } from '../stores/auth'
 import { useUploadStore } from '../stores/uploadStore.js'
 
@@ -41,6 +42,154 @@ const taxaSucesso = computed(() =>
   lotes.value.length ? Math.round((processados.value.length / lotes.value.length) * 100) : 0
 )
 const resumoInsight = computed(() => insight.value?.resumo || {})
+
+const paletaGraficos = ['#52761e', '#8db84e', '#26351f', '#a06e22', '#5b6eaa', '#b7d887']
+
+const segmentosOrdenados = computed(() =>
+  [...(insight.value?.porSegmento || [])]
+    .sort((a, b) => (Number(b.total) || 0) - (Number(a.total) || 0))
+    .slice(0, 6)
+)
+
+const dadosSegmentoChart = computed(() => ({
+  labels: segmentosOrdenados.value.map((item) => item.segmento || 'Sem segmento'),
+  datasets: [
+    {
+      label: 'Faturamento',
+      data: segmentosOrdenados.value.map((item) => Number(item.total) || 0),
+      backgroundColor: segmentosOrdenados.value.map((_, idx) => paletaGraficos[idx % paletaGraficos.length]),
+      borderRadius: 8,
+      maxBarThickness: 42,
+    },
+  ],
+}))
+
+const opcoesSegmentoChart = computed(() => ({
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => ` ${moeda(ctx.parsed.y)}`,
+      },
+    },
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      ticks: { color: '#70786b', font: { size: 11 } },
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: '#edf0e9' },
+      ticks: {
+        color: '#84917b',
+        font: { size: 11 },
+        callback: (value) =>
+          new Intl.NumberFormat('pt-BR', {
+            notation: 'compact',
+            compactDisplay: 'short',
+            style: 'currency',
+            currency: 'BRL',
+            maximumFractionDigits: 1,
+          }).format(value),
+      },
+    },
+  },
+}))
+
+const niveisLista = computed(() => insight.value?.porNivel || [])
+
+const dadosNivelChart = computed(() => ({
+  labels: niveisLista.value.map((item) => `Nível ${item.nivel || 'N/A'}`),
+  datasets: [
+    {
+      data: niveisLista.value.map((item) => Number(item.clientes) || 0),
+      backgroundColor: niveisLista.value.map((_, idx) => paletaGraficos[idx % paletaGraficos.length]),
+      borderWidth: 2,
+      borderColor: '#ffffff',
+    },
+  ],
+}))
+
+const opcoesNivelChart = computed(() => ({
+  cutout: '64%',
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: {
+        color: '#596353',
+        boxWidth: 12,
+        padding: 14,
+        font: { size: 11 },
+      },
+    },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => {
+          const item = niveisLista.value[ctx.dataIndex]
+          const total = item ? ` (${moeda(item.total)})` : ''
+          return ` ${ctx.label}: ${ctx.parsed} clientes${total}`
+        },
+      },
+    },
+  },
+}))
+
+const lotesRecentesGrafico = computed(() => [...lotes.value].slice(0, 7).reverse())
+
+const dadosLotesChart = computed(() => ({
+  labels: lotesRecentesGrafico.value.map((lote) => `#${lote.id}`),
+  datasets: [
+    {
+      label: 'Válidas',
+      data: lotesRecentesGrafico.value.map((lote) => Number(lote.linhasValidas) || 0),
+      backgroundColor: '#52761e',
+      borderRadius: 6,
+      maxBarThickness: 28,
+    },
+    {
+      label: 'Inválidas',
+      data: lotesRecentesGrafico.value.map((lote) => Number(lote.linhasInvalidas) || 0),
+      backgroundColor: '#d97b6c',
+      borderRadius: 6,
+      maxBarThickness: 28,
+    },
+  ],
+}))
+
+const opcoesLotesChart = computed(() => ({
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: {
+        color: '#596353',
+        boxWidth: 12,
+        padding: 14,
+        font: { size: 11 },
+      },
+    },
+    tooltip: {
+      callbacks: {
+        title: (items) => {
+          const idx = items[0]?.dataIndex
+          const lote = idx !== undefined ? lotesRecentesGrafico.value[idx] : null
+          return lote ? `#${lote.id} · ${lote.arquivoNome || 'Planilha'}` : ''
+        },
+      },
+    },
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      ticks: { color: '#70786b', font: { size: 11 } },
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: '#edf0e9' },
+      ticks: { color: '#84917b', font: { size: 11 }, precision: 0 },
+    },
+  },
+}))
 
 const cartoes = computed(() => [
   {
@@ -240,6 +389,47 @@ onMounted(carregar)
             </span>
           </div>
           <p class="mt-3 text-xs text-[#9aa493]">{{ cartao.detalhe }}</p>
+        </article>
+      </section>
+
+      <section v-if="carregando || lotes.length" class="mt-6 grid gap-6 lg:grid-cols-3" aria-label="Gráficos analíticos">
+        <article class="rounded-2xl border border-[#e2e8dd] bg-white p-5 shadow-[0_7px_22px_rgba(38,53,31,0.035)] sm:p-6">
+          <div class="mb-4">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#84917b]">Última análise</p>
+            <h2 class="mt-1 font-aclonica text-lg text-[#26351f]">Faturamento por segmento</h2>
+          </div>
+          <div v-if="carregando" class="h-56 animate-pulse rounded-xl bg-[#f3f5f0]"></div>
+          <div v-else-if="segmentosOrdenados.length" class="h-56">
+            <GraficoChart type="bar" :data="dadosSegmentoChart" :options="opcoesSegmentoChart" />
+          </div>
+          <div v-else class="grid h-56 place-items-center rounded-xl bg-[#f7f8f3] px-4 text-center text-xs text-[#788273]">
+            Processe uma planilha para visualizar o faturamento por segmento.
+          </div>
+        </article>
+
+        <article class="rounded-2xl border border-[#e2e8dd] bg-white p-5 shadow-[0_7px_22px_rgba(38,53,31,0.035)] sm:p-6">
+          <div class="mb-4">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#84917b]">Última análise</p>
+            <h2 class="mt-1 font-aclonica text-lg text-[#26351f]">Clientes por nível</h2>
+          </div>
+          <div v-if="carregando" class="h-56 animate-pulse rounded-xl bg-[#f3f5f0]"></div>
+          <div v-else-if="niveisLista.length" class="h-56">
+            <GraficoChart type="doughnut" :data="dadosNivelChart" :options="opcoesNivelChart" />
+          </div>
+          <div v-else class="grid h-56 place-items-center rounded-xl bg-[#f7f8f3] px-4 text-center text-xs text-[#788273]">
+            Processe uma planilha para visualizar a distribuição por nível.
+          </div>
+        </article>
+
+        <article class="rounded-2xl border border-[#e2e8dd] bg-white p-5 shadow-[0_7px_22px_rgba(38,53,31,0.035)] sm:p-6">
+          <div class="mb-4">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-[#84917b]">Histórico recente</p>
+            <h2 class="mt-1 font-aclonica text-lg text-[#26351f]">Linhas por importação</h2>
+          </div>
+          <div v-if="carregando" class="h-56 animate-pulse rounded-xl bg-[#f3f5f0]"></div>
+          <div v-else class="h-56">
+            <GraficoChart type="bar" :data="dadosLotesChart" :options="opcoesLotesChart" />
+          </div>
         </article>
       </section>
 
