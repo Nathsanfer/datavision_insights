@@ -18,5 +18,5 @@ COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8081
 
-# Render define a variável PORT; o Spring Boot usa -Dserver.port=${PORT:-8081}
-ENTRYPOINT ["sh", "-c", "java -Dserver.port=${PORT:-8081} -jar app.jar"]
+# Render define a variável PORT e o plano gratuito tem 512 MB de RAM; limitamos a heap da JVM para evitar OOM
+ENTRYPOINT ["sh", "-c", "java -Xmx256m -Xms128m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Dserver.port=${PORT:-8081} -jar app.jar"]
