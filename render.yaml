@@ -1,0 +1,50 @@
+services:
+  # 1. Serviço de Analytics / ETL (FastAPI + Python)
+  - type: web
+    name: datavision-analytics-python
+    runtime: python
+    plan: free
+    rootDir: analytics-python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /saude
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: "neondb"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: "require"
+      - key: ETL_API_KEY
+        sync: false
+
+  # 2. Backend Principal (Spring Boot + Java 21 via Docker)
+  - type: web
+    name: datavision-backend-java
+    runtime: docker
+    plan: free
+    rootDir: backend-java
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false # Ex: jdbc:postgresql://<host-neon>:5432/neondb?sslmode=require
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: JWT_SECRET_BASE64
+        sync: false # Chave secreta em Base64 para assinatura dos tokens JWT
+      - key: ETL_API_KEY
+        sync: false # Deve ser o mesmo valor configurado no datavision-analytics-python
+      - key: ETL_URL
+        sync: false # Ex: https://datavision-analytics-python.onrender.com/etl
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # Ex: https://seu-frontend.vercel.app
