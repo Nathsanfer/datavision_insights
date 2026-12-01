@@ -1,33 +1,87 @@
-# Backend Java
+# Backend Java (`backend-java/`)
 
-Este módulo é a API principal do CTI Insights. Ele autentica usuários, protege as rotas privadas, valida os dados recebidos do frontend, encaminha os uploads ao serviço Python e consulta no PostgreSQL os lotes e insights apresentados na interface.
+API REST principal do **CTI Insights**. Responsável por autenticação e autorização com JWT, revalidação de dados no servidor, orquestração dos uploads com o serviço Python e consulta dos lotes e insights armazenados no PostgreSQL.
 
-## O que esta parte faz
+## Stack e Deploy
 
-- Expõe endpoints REST para autenticação, upload, histórico e insights.
-- Autentica as requisições protegidas por JWT.
-- Valida novamente os dados enviados pelo frontend antes de processá-los.
-- Envia as linhas válidas à API Python em `POST /etl`.
-- Lê os dados do PostgreSQL para responder às consultas do dashboard.
+- **Linguagem e Framework:** Java 21, Spring Boot 4.1.1
+- **Módulos Spring:** Spring Web (`spring-boot-starter-webmvc`), Spring Security, Spring Data JPA / Hibernate, Bean Validation (`spring-boot-starter-validation`)
+- **Autenticação e Banco:** JJWT (`0.12.6`) e driver JDBC PostgreSQL
+- **Empacotamento em produção:** Docker (`Dockerfile` multi-stage Maven + Eclipse Temurin 21 JRE Alpine) via `render.yaml`
+- **URL em produção (Render):** https://datavision-backend-java.onrender.com
 
-## Estrutura principal
+## Funções e regra de ouro (*Never Trust the Client*)
+
+- **Autenticação e autorização:** cadastro, login com emissão de token JWT, controle de perfil (`ADMIN` e usuário padrão) e filtro `JwtAuthenticationFilter` em todas as rotas privadas.
+- **Validação no servidor:** toda entrada recebida do frontend passa por Bean Validation nos DTOs e regras de negócio em `ClienteValidacaoService` / `UploadService` antes de seguir adiante. Mesmo que o frontend já valide no navegador, o backend **sempre revalida** (*never trust the client*).
+- **Chamada ao Python:** após validar o lote recebido em `POST /api/upload/validadas`, o `PythonEtlService` envia as linhas aceitas para `POST /etl` no serviço Python (com o cabeçalho `X-ETL-Key`).
+- **Separação de persistência:** o Backend Java **só grava a entidade `Usuario`** (contas e autenticação) no PostgreSQL. A criação e gravação das tabelas analíticas do schema `etl` (lotes, clientes, contratos, estatísticas e insights) são responsabilidade exclusiva do **Analytics Python** — o Java apenas consulta essas tabelas para devolver ao dashboard.
+
+## Endpoints principais
+
+| Método e Rota | Acesso | Descrição |
+| --- | --- | --- |
+| `POST /api/auth/cadastro` | Público | Cadastro de novo usuário |
+| `POST /api/auth/login` | Público | Autenticação e emissão de token JWT |
+| `GET /api/auth/me` | Autenticado | Dados do usuário autenticado |
+| `PUT /api/auth/me` | Autenticado | Atualização dos dados do próprio perfil |
+| `GET /api/publico` | Público | Endpoint público de verificação |
+| `GET /api/privado` | Autenticado | Endpoint privado de verificação |
+| `POST /api/clientes/validar` | Autenticado | Validação de clientes no servidor |
+| `POST /api/upload/validadas` | Autenticado | Recebe linhas validadas, revalida e envia ao Python (`POST /etl`) |
+| `GET /api/lotes` | Autenticado | Lista o histórico de lotes processados |
+| `DELETE /api/lotes/{id}` | `ADMIN` | Remove um lote |
+| `DELETE /api/clientes/**` | `ADMIN` | Remove registros de clientes |
+| `GET /api/insights/ultimo` | Autenticado | Retorna os insights do último lote |
+| `GET /api/insights/{loteId}` | Autenticado | Retorna os insights de um lote específico |
+| `GET /admin/user/user` | `ADMIN` | Lista usuários cadastrados |
+| `PATCH /admin/user/{id}/status` | `ADMIN` | Altera status de um usuário |
+| `PATCH /admin/user/{id}/perfil` | `ADMIN` | Altera perfil de um usuário |
+| `DELETE /admin/user/{id}` | `ADMIN` | Exclui um usuário |
+
+## Arquitetura e organização
 
 ```text
 src/main/java/com/cti/backend_java/
-├── config/       # Propriedades e configuração da aplicação
-├── controllers/  # Endpoints REST
-├── dto/          # Formatos de entrada e saída da API
-├── models/       # Entidades persistidas pelo Spring Data JPA
-├── repository/   # Acesso às entidades
-├── security/     # Filtro JWT e serviços de autenticação
-└── services/     # Validação, upload e integração com o Python
+├── config/       # SecurityConfig (CORS + filtros), AppProperties, EtlSchemaInitializer, ApiException
+├── controllers/  # Endpoints REST e ErroHandler (@RestControllerAdvice)
+├── dto/          # Contratos de entrada/saída com Java record e Bean Validation
+├── models/       # Entidades JPA (Usuario e modelos de domínio) e enums
+├── repository/   # Interfaces Spring Data JPA (UsuarioRepository, ClienteRepository, ConsultorRepository)
+├── security/     # JwtService (JJWT) e JwtAuthenticationFilter
+└── services/     # AuthService, UploadService, ClienteValidacaoService, PythonEtlService, Colunas
 ```
 
-## Configuração local
+### Fluxo de requisição
 
-Configure `src/main/resources/application.properties`. Esse arquivo é ignorado pelo `.gitignore` do módulo para evitar que configurações locais e credenciais sejam adicionadas ao Git.
+```mermaid
+flowchart LR
+    REQ["Requisição HTTP"] --> JWT["JwtAuthenticationFilter"]
+    JWT --> CTRL["Controller (REST + @Valid)"]
+    CTRL --> SRV["Service (Regras + Revalidação)"]
+    SRV --> REPO["Repository / JDBC (PostgreSQL)"]
+    SRV -- "POST /etl + X-ETL-Key" --> PY["Analytics Python"]
+    CTRL -. "Exceções" .-> ERR["ErroHandler (@RestControllerAdvice)"]
+```
 
-Use este modelo, substituindo os valores de exemplo pelos dados do seu banco. **Não coloque usuário ou senha dentro da URL JDBC**; eles ficam nas propriedades próprias:
+### Padrões adotados
+
+- **Injeção de dependência por construtor:** controllers, serviços e filtros recebem suas dependências via construtor (sem `@Autowired` em atributos), facilitando testes e garantindo imutabilidade.
+- **DTOs com `record`:** `LoginRequest`, `CadastroRequest`, `LoginResponse`, `UsuarioResponse`, `AtualizarMeRequest`, `UploadDtos`, etc. usam `record` do Java para contratos enxutos e imutáveis.
+- **Tratamento centralizado de erros:** `ErroHandler` (`@RestControllerAdvice`) intercepta `ApiException` e `MethodArgumentNotValidException`, padronizando respostas JSON de erro HTTP.
+
+### Mapa de classes principais
+
+| Camada | Classes principais |
+| --- | --- |
+| **Controllers** | `AuthController`, `UploadController`, `LotesController`, `InsightsController`, `ClienteValidacaoController`, `AdminUsuarioController`, `ErroHandler` |
+| **Services** | `AuthService`, `UploadService`, `ClienteValidacaoService`, `PythonEtlService`, `Colunas` |
+| **Security & Config** | `SecurityConfig`, `JwtService`, `JwtAuthenticationFilter`, `AppProperties`, `ApiException`, `EtlSchemaInitializer` |
+| **Repositories** | `UsuarioRepository`, `ClienteRepository`, `ConsultorRepository` |
+
+## Configuração e execução local
+
+Configure `src/main/resources/application.properties` (ou defina as variáveis de ambiente equivalentes):
 
 ```properties
 spring.datasource.url=jdbc:postgresql://seu-host-postgresql:5432/nome-do-banco?sslmode=require
@@ -38,53 +92,22 @@ spring.jpa.hibernate.ddl-auto=update
 
 server.port=8081
 app.jwt.secret-base64=${JWT_SECRET_BASE64}
-app.etl.url=http://localhost:8000/etl
-app.etl.key=${ETL_API_KEY:}
+app.etl.url=${ETL_URL:http://localhost:8000/etl}
+app.etl.key=${ETL_API_KEY}
 ```
 
-O banco deve ser o mesmo configurado em `analytics-python/.env`. A chave `ETL_API_KEY`, se utilizada, deve ter o mesmo valor no `.env` Python e no ambiente do processo Java. O Java não lê automaticamente o `.env` Python.
+### Gerar `JWT_SECRET_BASE64` e rodar no Windows
 
-### Chave JWT no CMD
+O segredo JWT precisa estar em Base64 e ter pelo menos **32 bytes (256 bits)**:
 
-O segredo JWT deve ser Base64 e conter pelo menos 32 bytes aleatórios. Gere uma vez no CMD interativo e mantenha o mesmo valor entre reinicializações para que os tokens existentes continuem válidos:
-
-```cmd
-for /f %i in ('python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"') do set "JWT_SECRET_BASE64=%i"
-```
-
-Se `ETL_API_KEY` estiver preenchida no `.env` Python, defina no mesmo CMD a mesma chave antes de iniciar o Java:
-
-```cmd
-set "ETL_API_KEY=mesmo-valor-configurado-no-env-python"
-```
-
-Não publique nem envie esses valores. As variáveis definidas com `set` valem somente para a janela atual do CMD; inicie o Java nessa mesma janela.
-
-## Executar no Windows
-
-Pré-requisitos: JDK 21, PostgreSQL acessível e a API Python configurada e ativa na porta `8000`. Abra o CMD na raiz do repositório:
-
-```cmd
+```powershell
+$env:JWT_SECRET_BASE64 = [Convert]::ToBase64String((1..32 | ForEach-Object { [byte](Get-Random -Minimum 0 -Maximum 256) }))
 cd backend-java
 .\mvnw.cmd spring-boot:run
 ```
 
-O backend inicia na porta `8081`. Para compilação e testes Maven:
+O servidor inicia na porta `8081`. Para compilar ou rodar testes:
 
 ```cmd
 .\mvnw.cmd test
 ```
-
-## Principais rotas
-
-- `POST /api/auth/login`: autenticação e emissão do JWT.
-- `POST /api/upload/validadas`: valida e encaminha as linhas ao Python.
-- `GET /api/lotes`: lista o histórico de importações.
-- `GET /api/insights/{loteId}`: retorna os insights de um lote.
-
-As rotas de upload, histórico, insights e administração exigem um token JWT válido. Login e cadastro são públicos.
-
-## Deploy
-
-- **API em produção (Render):** https://datavision-backend-java.onrender.com
-- **Build:** Docker (`Dockerfile` na raiz de `backend-java/`) via `render.yaml`.
