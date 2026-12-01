@@ -64,3 +64,9 @@ Se o ambiente virtual já estiver criado, ative-o e execute apenas a instalaçã
 - A rota `POST /etl` é chamada pelo Java e grava o lote no PostgreSQL.
 
 O healthcheck `/saude` confirma apenas que a API está ativa; ele não testa a conexão com o banco.
+
+## Deploy
+
+- **Serviço em produção (Render):** https://datavision-analytics-python.onrender.com
+- **Healthcheck:** https://datavision-analytics-python.onrender.com/saude
+- **Documentação interativa (Swagger):** https://datavision-analytics-python.onrender.com/docs

@@ -52,3 +52,8 @@ npm run build
 ```
 
 Para autenticação, upload e dados reais, mantenha o backend Java ativo em `http://localhost:8081`; o processamento de uploads também depende da API Python em `http://localhost:8000`.
+
+## Deploy
+
+- **Aplicação em produção (Vercel):** https://datavision-insights.vercel.app/
+- **Variável de ambiente na Vercel:** `VITE_API_URL=https://datavision-backend-java.onrender.com`

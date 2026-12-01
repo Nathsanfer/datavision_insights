@@ -83,3 +83,8 @@ O backend inicia na porta `8081`. Para compilação e testes Maven:
 - `GET /api/insights/{loteId}`: retorna os insights de um lote.
 
 As rotas de upload, histórico, insights e administração exigem um token JWT válido. Login e cadastro são públicos.
+
+## Deploy
+
+- **API em produção (Render):** https://datavision-backend-java.onrender.com
+- **Build:** Docker (`Dockerfile` na raiz de `backend-java/`) via `render.yaml`.

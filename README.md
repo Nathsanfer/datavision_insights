@@ -109,3 +109,9 @@ Cada módulo tem um README próprio com sua responsabilidade, arquivos de config
 - [Processamento Python](./analytics-python/README.md)
 
 Para executar o sistema completo, configure primeiro o banco e as chaves de comunicação. Depois inicie Python, Java e frontend, cada um em seu próprio terminal. Não versione senhas, tokens ou arquivos `.env`.
+
+## Deploy em produção
+
+- **Frontend (Vercel):** https://datavision-insights.vercel.app/
+- **Backend Java (Render):** https://datavision-backend-java.onrender.com
+- **Processamento Python (Render):** https://datavision-analytics-python.onrender.com (`/saude` e `/docs`)
