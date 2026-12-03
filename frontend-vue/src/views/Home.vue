@@ -126,6 +126,8 @@ const faqItems = [
     },
 ];
 
+const openFaq = ref(null)
+
 function toggleFaq(index) {
     openFaq.value = openFaq.value === index ? null : index;
 }
@@ -144,7 +146,7 @@ function toggleFaq(index) {
             <div class="absolute -right-32 -top-28 h-96 w-96 rounded-full border border-[#b7d084]/20"></div>
             <div class="absolute -right-10 top-16 h-64 w-64 rounded-full border border-[#b7d084]/15"></div>
             <div
-                class="relative mx-auto grid max-w-325 items-center gap-12 px-5 sm:px-8 sm:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:px-12 lg:py-12">
+                class="relative mx-auto grid max-w-325 items-center gap-12 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:px-12 lg:py-16">
                 <div class="max-w-xl">
                     <p class="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[#b7d084]">Inteligência que move
                         negócios</p>
@@ -163,7 +165,7 @@ function toggleFaq(index) {
                             class="inline-flex h-13 items-center justify-center rounded-xl border border-white/25 px-6 text-sm font-bold text-white transition hover:border-[#b7d084] hover:text-[#b7d084]">
                             Ver meu painel</RouterLink>
                     </div>
-                    <div class="mt-12 grid max-w-md grid-cols-3 gap-5 border-t border-white/15 pt-5">
+                    <div class="mt-10 grid max-w-md grid-cols-3 gap-3 border-t border-white/15 pt-5 sm:mt-12 sm:gap-5">
                         <div><strong class="block font-aclonica text-xl text-[#b7d084]">24/7</strong><span
                                 class="text-xs text-[#b8c3b2]">Visão dos dados</span></div>
                         <div><strong class="block font-aclonica text-xl text-[#b7d084]">100%</strong><span
@@ -172,15 +174,15 @@ function toggleFaq(index) {
                                 class="text-xs text-[#b8c3b2]">Plataforma</span></div>
                     </div>
                 </div>
-                <div class="relative mx-auto w-full max-w-2xl lg:pl-6">
-                    <div class="absolute -inset-4 rounded-2xl border border-[#b7d084]/20"></div>
+                <div class="relative mx-auto w-full max-w-2xl pb-4 lg:pb-0 lg:pl-6">
+                    <div class="absolute -inset-2 rounded-2xl border border-[#b7d084]/20 sm:-inset-4"></div>
                     <div
-                        class="relative overflow-hidden rounded-2xl border border-white/15 bg-[#f7f8f3] p-3 shadow-2xl shadow-black/25">
+                        class="relative overflow-hidden rounded-2xl border border-white/15 bg-[#f7f8f3] p-2 shadow-2xl shadow-black/25 sm:p-3">
                         <img src="../assets/hero.png" alt="Dashboard de análise de dados da DataVision"
                             class="aspect-[1.25] w-full rounded-xl object-cover" />
                     </div>
                     <div
-                        class="absolute -bottom-5 -left-3 flex items-center gap-3 rounded-xl border border-[#dfe8d1] bg-white px-4 py-3 text-[#26351f] shadow-xl sm:left-0">
+                        class="absolute -bottom-2 left-2 flex items-center gap-3 rounded-xl border border-[#dfe8d1] bg-white px-3 py-2.5 text-[#26351f] shadow-xl sm:-bottom-5 sm:left-0 sm:px-4 sm:py-3">
                         <span
                             class="grid h-9 w-9 place-items-center rounded-lg bg-[#edf4e5] text-lg text-[#52761e]">↗</span><span><strong
                                 class="block text-sm">Decisões melhores</strong><small
@@ -204,13 +206,13 @@ function toggleFaq(index) {
                     </p>
                 </div>
 
-                <div class="flex w-full flex-col gap-5 items-stretch justify-center lg:flex-row lg:items-center">
+                <div class="flex w-full flex-col gap-5 items-stretch justify-center lg:flex-row lg:items-stretch">
                     <article
-                        class="w-full rounded-2xl bg-[#f5f7f2] px-7 py-6 transition-transform duration-300 hover:-translate-y-1">
+                        class="w-full rounded-2xl bg-[#f5f7f2] px-5 py-6 transition-transform duration-300 hover:-translate-y-1 sm:px-7">
                         <span
                             class="inline-flex items-center gap-[0.3rem] rounded-full border border-[#52761e] px-4 py-[0.3rem] text-xs text-[#777]"><span
                                 aria-hidden="true" class="text-base text-[#52761e]"></span> O PROBLEMA</span>
-                        <h3 class="mt-6 w-142 font-aclonica text-[clamp(1.35rem,2vw,1.65rem)] leading-[1.40]">Dados
+                        <h3 class="mt-6 max-w-142 font-aclonica text-[clamp(1.35rem,2vw,1.65rem)] leading-[1.40]">Dados
                             desconectados e as decisões no escuro</h3>
                         <p class="mt-2 text-sm leading-[1.6] text-[#888]">
                             Informações espalhadas em planilhas, processos manuais, e falta de visibilidade impedem sua
@@ -228,11 +230,11 @@ function toggleFaq(index) {
                     </article>
 
                     <article
-                        class="w-full rounded-2xl bg-[#f5f7f2] px-7 py-6 transition-transform duration-300 hover:-translate-y-1">
+                        class="w-full rounded-2xl bg-[#f5f7f2] px-5 py-6 transition-transform duration-300 hover:-translate-y-1 sm:px-7">
                         <span
                             class="inline-flex items-center gap-[0.3rem] rounded-full border border-[#52761e] px-4 py-[0.3rem] text-xs text-[#777]"><span
                                 aria-hidden="true" class="text-base text-[#52761e]"></span> A SOLUÇÃO</span>
-                        <h3 class="mt-6 w-142 font-aclonica text-[clamp(1.35rem,2vw,1.65rem)] leading-[1.40]">
+                        <h3 class="mt-6 max-w-142 font-aclonica text-[clamp(1.35rem,2vw,1.65rem)] leading-[1.40]">
                             Inteligência de dados impulsiona bons resultados</h3>
                         <p class="mt-2 text-sm leading-[1.6] text-[#888]">
                             O DataVision centraliza, organiza e transforma seus dados em informações estratégicas,
@@ -261,15 +263,15 @@ function toggleFaq(index) {
                 <div class="text-center">
                     <span class="text-xs font-bold uppercase tracking-[0.18em] text-[#52761e]">Estamos aqui para
                         ajudar</span>
-                    <h2 class="font-aclonica text-4xl leading-tight sm:text-4xl">Perguntas frequentes</h2>
+                    <h2 class="mt-2 font-aclonica text-2xl leading-tight sm:text-4xl">Perguntas frequentes</h2>
                     <p class="mt-3 text-sm text-[#777] sm:text-base">Tudo o que você precisa saber para começar.</p>
                 </div>
 
                 <div
-                    class="mt-10 divide-y divide-[#e5e9e1] rounded-2xl border border-[#e5e9e1] bg-[#f7f8f3] px-6 shadow-[0_10px_30px_rgba(38,53,31,0.04)]">
+                    class="mt-10 divide-y divide-[#e5e9e1] rounded-2xl border border-[#e5e9e1] bg-[#f7f8f3] px-4 shadow-[0_10px_30px_rgba(38,53,31,0.04)] sm:px-6">
                     <div v-for="(item, index) in faqItems" :key="item.question" class="py-1">
                         <button type="button"
-                            class="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-medium text-[#333] transition-colors hover:text-[#52761e]"
+                            class="flex w-full items-center justify-between gap-4 py-5 text-left text-sm font-medium text-[#333] transition-colors hover:text-[#52761e] sm:gap-6 sm:text-base"
                             :aria-expanded="openFaq === index" @click="toggleFaq(index)">
                             <span>{{ item.question }}</span>
                             <span
@@ -278,7 +280,7 @@ function toggleFaq(index) {
                                 {{ openFaq === index ? "−" : "+" }}
                             </span>
                         </button>
-                        <p v-if="openFaq === index" class="max-w-165 pb-5 pr-12 text-sm leading-relaxed text-[#777]">
+                        <p v-if="openFaq === index" class="max-w-165 pb-5 pr-4 text-sm leading-relaxed text-[#777] sm:pr-12">
                             {{ item.answer }}
                         </p>
                     </div>

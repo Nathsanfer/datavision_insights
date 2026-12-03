@@ -7,11 +7,20 @@ const auth = useAuthStore()
 const router = useRouter()
 const isMenuOpen = ref(false)
 
+const navItems = [
+    { to: '/dashboard', label: 'Dashboard' },
+    { to: '/upload', label: 'Upload' },
+    { to: '/insights', label: 'Insights' },
+    { to: '/historico', label: 'Histórico' },
+    { to: '/profile', label: 'Perfil' },
+]
+
 function closeMenu() {
     isMenuOpen.value = false
 }
 
 function logout() {
+    closeMenu()
     auth.logout()
     router.push('/login')
 }
@@ -35,11 +44,13 @@ function logout() {
             </RouterLink>
 
             <nav class="hidden items-center gap-1 rounded-2xl border border-[#e2e8dd] bg-white/80 p-1.5 shadow-[0_8px_24px_rgba(32,37,28,0.06)] lg:flex" aria-label="Navegação principal">
-                <RouterLink to="/dashboard" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]" active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white">Dashboard</RouterLink>
-                <RouterLink to="/upload" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]" active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white">Upload</RouterLink>
-                <RouterLink to="/insights" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]" active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white">Insights</RouterLink>
-                <RouterLink to="/historico" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]" active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white">Histórico</RouterLink>
-                <RouterLink to="/profile" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]" active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white">Perfil</RouterLink>
+                <RouterLink
+                    v-for="item in navItems"
+                    :key="item.to"
+                    :to="item.to"
+                    class="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]"
+                    active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white"
+                >{{ item.label }}</RouterLink>
             </nav>
 
             <div class="hidden items-center gap-4 lg:flex">
@@ -53,7 +64,15 @@ function logout() {
         </div>
 
         <nav v-if="isMenuOpen" id="mobile-navigation" class="mx-auto mt-4 grid max-w-325 gap-1 border-t border-[#e2e8dd] pt-3 lg:hidden" aria-label="Navegação móvel">
-            <RouterLink to="/" class="mt-2 rounded-xl border border-[#d8e1d1] px-4 py-3 text-sm font-bold text-[#52761e]" @click="closeMenu">Sair</RouterLink>
+            <RouterLink
+                v-for="item in navItems"
+                :key="item.to"
+                :to="item.to"
+                class="rounded-xl px-4 py-3 text-sm font-semibold text-[#6d7768] transition hover:bg-[#f0f5eb] hover:text-[#52761e]"
+                active-class="bg-[#52761e] text-white shadow-sm hover:bg-[#52761e] hover:text-white"
+                @click="closeMenu"
+            >{{ item.label }}</RouterLink>
+            <button type="button" class="mt-2 rounded-xl border border-[#d8e1d1] px-4 py-3 text-left text-sm font-bold text-[#52761e] transition hover:border-[#52761e] hover:bg-[#f0f5eb]" @click="logout">Sair</button>
         </nav>
     </header>
 </template>
